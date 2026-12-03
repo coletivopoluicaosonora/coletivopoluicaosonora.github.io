@@ -190,7 +190,7 @@
         <li>A solução passa por ordenamento e fiscalização efetiva, com regras claras para todos.</li>
       </ul>
       <p>As manifestações culturais da comunidade são parte viva da identidade de Arraial D'Ajuda e merecem ser reconhecidas e valorizadas. Entendemos, no entanto, que a liberdade de celebrar termina onde começa o direito do outro ao descanso e à tranquilidade. Toda manifestação, de qualquer origem, deve respeitar a lei, os direitos difusos e acontecer em local adequado. Cabe ao poder público estabelecer limites, fiscalizar o seu cumprimento e garantir espaços adequados para essas manifestações.</p>
-      <p>O turismo é uma atividade importante para Arraial D'Ajuda e para Porto Seguro e a comunidade o apoia. A região tem vocação forte para um turismo de base ambiental, histórica e social, ligado à cultura dos povos originários e à riqueza do território. No entanto, cresce cada vez mais um turismo de massa, baseado em festas e no hedonismo, em que poucos ganham e que degrada muito o território. A poluição sonora e a perturbação do sossego afastam justamente o visitante que valoriza o lugar e que agregaria mais valor, inclusive econômico. Defender o sossego também é defender um turismo melhor.</p>
+      <p>O turismo é uma atividade importante para Arraial D'Ajuda e para Porto Seguro e a comunidade o apoia. A região tem vocação forte para um turismo de base ambiental, histórica e social, ligado à cultura dos povos originários e à riqueza do território. Mas vem crescendo um turismo de massa, baseado em festas e no hedonismo, em que poucos ganham e que degrada muito o território. A poluição sonora e a perturbação do sossego afastam justamente o visitante que valoriza o lugar e que agregaria mais valor, inclusive econômico. Defender o sossego também é defender um turismo melhor.</p>
       <p>O Coletivo não fiscaliza nem multa. Nossa força é a união de muitas vozes e a transparência dos dados.</p>
       <p class="fecho">Arraial D'Ajuda tem direito ao sossego.</p>
     </div>
@@ -228,10 +228,12 @@
 <!-- ===== MAPA DE OCORRÊNCIAS (início) ===== -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-  #mapa-ocorrencias{ height: 480px; min-height: 480px; width: 100%; border-radius: 12px; border: 1px solid #d9cdb4; margin-top: 18px; background: #e8e2d2; }
-  .mapa-legenda{ display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; font-size:.88rem; }
-  .mapa-legenda span{ display:inline-flex; align-items:center; gap:6px; }
-  .mapa-legenda i{ width:12px; height:12px; border-radius:50%; display:inline-block; border:1px solid #fff; box-shadow:0 0 0 1px #888; }
+  #mapa-ocorrencias{ height: 480px; min-height: 480px; width: 100%; border-radius: 12px; border: 1px solid #d9cdb4; margin-top: 12px; background: #e8e2d2; }
+  .mapa-filtros{ display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+  .mapa-filtros button{ font:inherit; font-size:.88rem; padding:6px 14px; border-radius:999px; border:1px solid #c9bb9a; background:#fff; color:#333; cursor:pointer; }
+  .mapa-filtros button.ativo{ background:#c0392b; border-color:#c0392b; color:#fff; }
+  .mapa-legenda{ display:flex; align-items:center; gap:10px; margin-top:12px; font-size:.88rem; }
+  .mapa-legenda .escala{ width:160px; height:12px; border-radius:6px; background:linear-gradient(90deg, rgba(232,52,28,.15), rgba(232,52,28,.55), rgba(232,52,28,.9)); border:1px solid #d9cdb4; }
   #mapa-status{ margin-top:10px; font-size:.9rem; color:#555; }
 </style>
 
@@ -239,9 +241,10 @@
   <div class="container">
     <div class="kicker">Dados abertos</div>
     <h2>Mapa de ocorrências</h2>
-    <p class="lead">Cada ponto é uma ocorrência de poluição sonora registrada por moradores e visitantes. O mapa se atualiza sozinho a cada novo registro. Por privacidade, a posição é aproximada (cerca de 100 m) e não aparece nenhum nome, contato ou vídeo.</p>
+    <p class="lead">As manchas mostram onde há mais ocorrências de poluição sonora registradas por moradores e visitantes: quanto mais intensa a cor, maior a concentração. O mapa se atualiza sozinho a cada novo registro. Por privacidade, não aparecem pontos individuais, endereços, nomes, contatos ou vídeos: as posições são agrupadas em áreas de cerca de 300 m. Os registros são relatos não verificados.</p>
+    <div class="mapa-filtros" id="mapa-filtros"></div>
     <div id="mapa-ocorrencias"></div>
-    <div class="mapa-legenda" id="mapa-legenda"></div>
+    <div class="mapa-legenda"><span>Menos ocorrências</span><div class="escala"></div><span>Mais ocorrências</span></div>
     <div id="mapa-status">Carregando ocorrências…</div>
   </div>
 </section>
@@ -250,49 +253,89 @@
 <script>
 (function () {
   var URL_PONTOS = 'https://script.google.com/macros/s/AKfycbw_vnfFHPtz2vz3GTB_GVtmxi88SXSYP2RLWhjzX0sMq4JoX4r7rnEZh12J8cfYl885CA/exec?pontos=1';
-  var CORES = {
-    'Paredão de som': '#d64545',
-    'Bar/restaurante': '#e08a1e',
-    'Festa em estabelecimento comercial (barraca de praia / casa de festa)': '#8e44ad',
-    'Casa de aluguel de temporada': '#1f78b4',
-    'Espaço público': '#2e9e5b',
-    'Canteiro de obras': '#8c6d46',
-    'Evento patrocinado pelo poder público': '#c2185b',
-    'Outro': '#777777'
-  };
   var status = document.getElementById('mapa-status');
   var el = document.getElementById('mapa-ocorrencias');
+  var barra = document.getElementById('mapa-filtros');
   if (typeof L === 'undefined') { status.textContent = 'Não foi possível carregar o mapa agora.'; return; }
 
   var mapa = L.map(el).setView([-16.495, -39.075], 13);
- var satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: 'Imagens © Esri, Maxar, Earthstar Geographics' }).addTo(mapa);
-var ruas = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
-L.control.layers({ 'Satélite': satelite, 'Ruas': ruas }, null, { position: 'topright' }).addTo(mapa);
+  var satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: 'Imagens © Esri, Maxar, Earthstar Geographics' }).addTo(mapa);
+  var ruas = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
+  L.control.layers({ 'Satélite': satelite, 'Ruas': ruas }, null, { position: 'topright' }).addTo(mapa);
   setTimeout(function () { mapa.invalidateSize(); }, 300);
   window.addEventListener('resize', function () { mapa.invalidateSize(); });
 
-  function cor(tipo) { return CORES[tipo] || '#777777'; }
+  var camada = L.layerGroup().addTo(mapa);
+  var dados = [];
+  var filtro = 'Todos';
+  var enquadrou = false;
+
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  function intensidade(n) {
+    if (n >= 8) return 0.85;
+    if (n >= 4) return 0.65;
+    if (n >= 2) return 0.45;
+    return 0.28;
+  }
+
+  function desenhar() {
+    camada.clearLayers();
+    var somas = {};
+    var total = 0;
+    dados.forEach(function (p) {
+      if (filtro !== 'Todos' && p.tipo !== filtro) return;
+      var k = p.lat + '|' + p.lng;
+      if (!somas[k]) somas[k] = { lat: p.lat, lng: p.lng, n: 0 };
+      somas[k].n += p.n;
+      total += p.n;
+    });
+    var limites = [];
+    Object.keys(somas).forEach(function (k) {
+      var c = somas[k];
+      var a = intensidade(c.n);
+      var cfg = { stroke: false, fillColor: '#e8341c', interactive: false };
+      L.circle([c.lat, c.lng], Object.assign({ radius: 420, fillOpacity: a * 0.35 }, cfg)).addTo(camada);
+      L.circle([c.lat, c.lng], Object.assign({ radius: 260, fillOpacity: a * 0.6 }, cfg)).addTo(camada);
+      L.circle([c.lat, c.lng], Object.assign({ radius: 130, fillOpacity: a }, cfg)).addTo(camada);
+      limites.push([c.lat, c.lng]);
+    });
+    if (!enquadrou && limites.length) {
+      mapa.fitBounds(limites, { padding: [40, 40], maxZoom: 15 });
+      enquadrou = true;
+    }
+    status.textContent = total
+      ? total + ' ocorrência(s) no mapa' + (filtro === 'Todos' ? '' : ' (' + filtro + ')') + '. Posições agrupadas em áreas de cerca de 300 m.'
+      : 'Nenhuma ocorrência deste tipo ainda.';
+  }
+
+  function montarFiltros() {
+    var tipos = [];
+    dados.forEach(function (p) { if (tipos.indexOf(p.tipo) === -1) tipos.push(p.tipo); });
+    tipos.sort();
+    barra.innerHTML = '';
+    ['Todos'].concat(tipos).forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t;
+      if (t === filtro) b.className = 'ativo';
+      b.onclick = function () {
+        filtro = t;
+        Array.prototype.forEach.call(barra.children, function (x) { x.className = ''; });
+        b.className = 'ativo';
+        desenhar();
+      };
+      barra.appendChild(b);
+    });
+  }
 
   fetch(URL_PONTOS)
     .then(function (r) { return r.json(); })
     .then(function (pontos) {
       if (!Array.isArray(pontos) || pontos.length === 0) { status.textContent = 'Ainda não há ocorrências registradas.'; return; }
-      var limites = [];
-      var usados = {};
-      pontos.forEach(function (p) {
-        L.circleMarker([p.lat, p.lng], { radius: 8, color: '#ffffff', weight: 2, fillColor: cor(p.tipo), fillOpacity: 0.9 })
-          .bindPopup('<strong>' + esc(p.tipo) + '</strong>' + (p.mes ? '<br>' + esc(p.mes) : ''))
-          .addTo(mapa);
-        limites.push([p.lat, p.lng]);
-        usados[p.tipo] = true;
-      });
-      mapa.fitBounds(limites, { padding: [30, 30], maxZoom: 16 });
-      var leg = document.getElementById('mapa-legenda');
-      Object.keys(usados).forEach(function (t) {
-        leg.innerHTML += '<span><i style="background:' + cor(t) + '"></i>' + esc(t) + '</span>';
-      });
-      status.textContent = pontos.length + ' ocorrência(s) registrada(s). Clique em um ponto para ver o tipo de fonte.';
+      dados = pontos.map(function (p) { return { lat: p.lat, lng: p.lng, tipo: p.tipo, n: p.n || 1 }; });
+      montarFiltros();
+      desenhar();
     })
     .catch(function () { status.textContent = 'Não foi possível carregar as ocorrências agora. Tente novamente mais tarde.'; });
 })();
